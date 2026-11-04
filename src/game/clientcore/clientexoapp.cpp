@@ -1245,7 +1245,7 @@ void CClientExoApp::AddMoveToModuleMovie(const CExoString& a)
 }
 
 // Both K1 Android builds retain a call and return here, while adjacent wrappers tail-call.
-#if KOTOR1 && defined(__ANDROID__) && defined(__aarch64__) && defined(__clang__)
+#if KOTOR1 && defined(__ANDROID__) && (defined(__aarch64__) || defined(__arm__)) && defined(__clang__)
 __attribute__((disable_tail_calls))
 #endif
 CExoString* CClientExoApp::GetPlayerCharacterName()

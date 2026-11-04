@@ -5,6 +5,7 @@
 
 #include "k2stdint.h"
 #include "exostring.h"
+#include <stddef.h>
 
 // The base-lib resource manager, the engine's virtual filesystem over every resource source
 // (base-game BIF/KEY tables, override-folder loose files, ERF/RIM archives and resource-image
@@ -287,7 +288,7 @@ class CKeyTableEntry;
 class CResRef;
 
 // The res-helper-info block a CAurora* wrapper stamps into its resource's slack (CResHelper.h). It
-// is unaligned by construction (two bytes, then an eight-byte pointer), hence packed (`#pragma pack`); the pointer
+// is unaligned by construction (two bytes, then a native-width pointer), hence packed (`#pragma pack`); the pointer
 // field is still a single unaligned store.
 #pragma pack(push, 1)
 struct CResHelperInfo {
@@ -295,7 +296,8 @@ struct CResHelperInfo {
     void*          m_pResHelper;  // the wrapper's this
 };
 #pragma pack(pop)
-static_assert(sizeof(CResHelperInfo) == 10, "the ten-byte info block");
+static_assert(offsetof(CResHelperInfo, m_pResHelper) == 2 &&
+              sizeof(CResHelperInfo) == 2 + sizeof(void*), "packed resource helper info");
 
 #if KOTOR1
 #include "alignedptr.h"

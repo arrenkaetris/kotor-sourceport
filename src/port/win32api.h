@@ -151,11 +151,13 @@ struct WINDOWINFO {
 
 // Win64's sizes (no `long` in them, so LP64 and LLP64 agree): the shim fills these.
 static_assert(sizeof(_SYSTEMTIME) == 16 && sizeof(POINT) == 8 && sizeof(RECT) == 16, "Win32's records");
-static_assert(sizeof(WNDCLASSA) == 72 && sizeof(WINDOWPOS) == 40 && sizeof(WINDOWINFO) == 60,
-              "Win64's window records");
+static_assert(sizeof(WNDCLASSA) == (sizeof(void*) == 8 ? 72 : 40) &&
+              sizeof(WINDOWPOS) == (sizeof(void*) == 8 ? 40 : 28) && sizeof(WINDOWINFO) == 60,
+              "window record layouts");
 static_assert(sizeof(PIXELFORMATDESCRIPTOR) == 40, "Win32's PIXELFORMATDESCRIPTOR");
 #if KOTOR1
-static_assert(sizeof(_MEMORYSTATUS) == 32 && sizeof(MSG) == 0x20, "K1's 32-bit MEMORYSTATUS and MSG");
+static_assert(sizeof(_MEMORYSTATUS) == 32 && sizeof(MSG) == (sizeof(void*) == 8 ? 32 : 28),
+              "K1 MEMORYSTATUS and pointer-width MSG");
 #else
 static_assert(sizeof(_MEMORYSTATUS) == 56, "Win64's MEMORYSTATUS");
 #endif
@@ -209,7 +211,7 @@ struct tagCURSORINFO {
     void*        hCursor;
     int          ptScreenPos[2];
 };
-static_assert(sizeof(tagCURSORINFO) == 24, "Win64's CURSORINFO");
+static_assert(sizeof(tagCURSORINFO) == (sizeof(void*) == 8 ? 24 : 20), "CURSORINFO layout");
 int GetCursorInfo(tagCURSORINFO* pInfo);
 // KOTOR 1's library calls the window functions with C++ linkage and 32-bit message parameters;
 // platforms/k1/k1port.cpp forwards them to the shim's (k2shim:: below), the one implementation both
