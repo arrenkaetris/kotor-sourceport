@@ -321,7 +321,7 @@ Run-time switches (`K2_*` environment variables: data folders, window size, scre
 
 This is separate from everything above: it compiles each `src/` file with the original's compiler and compares the result against the shipped library, function by function. It needs:
 
-* macOS (`tools/cc.sh` runs NDK r21d's `darwin-x86_64` clang, under Rosetta 2 on Apple silicon),
+* Linux x86_64 or macOS (`tools/cc.sh` selects NDK r21d's host compiler; Apple silicon uses the `darwin-x86_64` compiler under Rosetta 2),
 * NDK r21d unpacked into `toolchain/android-ndk-r21d/` (or `NDK_DIR=<path>`),
 * Python 3 with `pyelftools` (`pip3 install pyelftools`),
 * `decomp_bins/swkotorii_extracted/lib/arm64-v8a/libkotor2.so` (and `decomp_bins/swkotor_extracted/lib/arm64-v8a/libKOTOR.so` for K1).
@@ -332,6 +332,16 @@ From the repo root:
 tools/cc.sh src/<path>/<TU>.cpp                 # -> build/<TU>.o
 python3 tools/match.py src/<path>/<TU>.cpp      # MATCH / DIFF per function in that file
 python3 tools/progress.py                       # the whole tree: K2's headline numbers
-python3 tools/k1/k1match.py --all --build       # K1's count (-DKOTOR1 -O3 objects in build/k1obj)
+CC_OUTDIR=build/k1obj EXTRA_CFLAGS='-DKOTOR1 -O3' tools/cc.sh src/<path>/<TU>.cpp
+python3 tools/match.py src/<path>/<TU>.cpp --game k1  # reads build/k1obj/<TU>.o and K1's library
 ```
+
+The default game is K2. For K1, the matcher uses explicit K1 index sites first,
+then resolves shared K2 sites by symbol in K1's library. Symbols absent from K1
+are excluded. Repeat `--symbol <exact-mangled-name>` to compare a small batch;
+an unresolved requested symbol fails the command. `--obj` and `--so` override
+the selected game's object and image paths. Matching compares function bytes
+after relocation/PC-relative normalization; it is not a whole-image or runtime
+check. The launcher uses the bundled r21d by default and fails if unavailable;
+it does not silently select another NDK revision.
 </details>

@@ -1,20 +1,25 @@
 #!/usr/bin/env bash
-# Compile one KOTOR2 TU with the pinned NDK toolchain into build/<TU>.o
+# Compile one KOTOR TU with the pinned NDK toolchain into build/<TU>.o
 # Usage: tools/cc.sh src/<path>/<TU>.cpp   (run from repo root)
 #
 # Toolchain: NDK r21d (clang 9.0.8, r365631c2, API 23, arm64-v8a), which reproduces the shipped
 # build; r21e is one patch later. NDK_DIR=/path overrides the unpacked toolchain/ copy.
 set -euo pipefail
 
-# Prefer the exact r21d if it's been unpacked into toolchain/, else fall back to installed r21e.
+# Default to the matching compiler. Other installations must be selected explicitly.
 if [[ -z "${NDK_DIR:-}" ]]; then
-  if [[ -d toolchain/android-ndk-r21d ]]; then
-    NDK_DIR="$(cd toolchain/android-ndk-r21d && pwd)"
-  else
-    NDK_DIR="/Users/maxamillion/Library/Android/sdk/ndk/21.4.7075529"   # r21e fallback
-  fi
+  NDK_DIR="toolchain/android-ndk-r21d"
 fi
-CXX="$NDK_DIR/toolchains/llvm/prebuilt/darwin-x86_64/bin/aarch64-linux-android23-clang++"
+case "$(uname -s)" in
+  Linux) NDK_HOST=linux-x86_64 ;;
+  Darwin) NDK_HOST=darwin-x86_64 ;;
+  *) echo "Unsupported matching compiler host: $(uname -s)" >&2; exit 2 ;;
+esac
+CXX="$NDK_DIR/toolchains/llvm/prebuilt/$NDK_HOST/bin/aarch64-linux-android23-clang++"
+if [[ ! -x "$CXX" ]]; then
+  echo "Matching compiler not found: $CXX. Install NDK r21d or set NDK_DIR." >&2
+  exit 2
+fi
 
 SRC="${1:?usage: tools/cc.sh src/<path>/<TU>.cpp}"
 STEM="$(basename "${SRC%.cpp}")"

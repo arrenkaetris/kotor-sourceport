@@ -15,7 +15,8 @@ immediate bit-fields of all PC-relative instruction forms makes the two comparab
 code match differs only in those masked bits.
 
 Usage:
-  tools/match.py src/<module>/<TU>/<TU>.cpp [--so <path>] [--obj build/<TU>.o] [--dump]
+  tools/match.py src/<module>/<TU>/<TU>.cpp [--game k1|k2] [--so <path>]
+                 [--obj build/<TU>.o] [--symbol <mangled>] [--dump]
 Run from repo root.
 """
 import sys, re, struct, argparse, subprocess, bisect
@@ -23,6 +24,7 @@ from tuname import tu_name as _tu_name   # build/<TU>.o naming (shared stems)
 from elftools.elf.elffile import ELFFile
 
 TARGET_SO = "decomp_bins/swkotorii_extracted/lib/arm64-v8a/libkotor2.so"
+K1_TARGET_SO = "decomp_bins/swkotor_extracted/lib/arm64-v8a/libKOTOR.so"
 
 # ---- AArch64 immediate masking -------------------------------------------------
 # Each entry: (mask that keeps opcode/register bits, i.e. zeroes the PC-rel immediate).
@@ -318,19 +320,67 @@ def obj_functions(obj_path):
 # comment in our source. MARKER_BOTH is the K1-aware shape the port tools use.
 from fnindex import MARKER, MARKER_BOTH   # noqa: F401  (re-exported for the K1 port tools)
 
+
+def game_markers(src, game, so_path):
+    """K2 keeps its indexed sites; K1 resolves shared symbols in its own image.
+
+    Explicit K1 sites in this file override shared K2 sites with the same name.
+    Stripped locals retain their per-site literal addresses; K2-only symbols
+    without a K1 export are outside the K1 denominator.
+    """
+    if game == "k2":
+        return MARKER.findall(src)
+    from fnindex import rows_for
+    with open(so_path, "rb") as fh:
+        symbols = {}
+        for s in ELFFile(fh).get_section_by_name(".dynsym").iter_symbols():
+            if (s["st_info"]["type"] == "STT_FUNC" and s["st_size"]
+                    and s["st_shndx"] != "SHN_UNDEF"):
+                symbols.setdefault(s.name, s["st_value"])
+    rows = rows_for(src, games=(1, 2))
+    explicit = {r.mangled for r in rows if r.game == 1}
+    out = []
+    for r in rows:
+        if r.game == 1:
+            addr = int(r.addr, 16) if r.addr is not None else symbols.get(r.mangled)
+            if addr is None:
+                raise ValueError(f"K1 indexed symbol not found in target: {r.mangled}")
+        elif r.mangled not in explicit:
+            addr = symbols.get(r.mangled)
+            if addr is None:
+                continue
+        else:
+            continue
+        out.append((hex(addr), r.mangled))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("src")
-    ap.add_argument("--so", default=TARGET_SO)
+    ap.add_argument("--game", choices=("k1", "k2"), default="k2")
+    ap.add_argument("--so", default=None)
     ap.add_argument("--obj", default=None)
+    ap.add_argument("--symbol", action="append", default=[],
+                    help="compare only this exact mangled symbol (repeatable)")
     ap.add_argument("--dump", action="store_true")
     a = ap.parse_args()
+    a.so = a.so or (K1_TARGET_SO if a.game == "k1" else TARGET_SO)
 
     tu = _tu_name(a.src)
-    obj = a.obj or f"build/{tu}.o"
-    markers = MARKER.findall(open(a.src).read())
+    obj = a.obj or (f"build/k1obj/{tu}.o" if a.game == "k1" else f"build/{tu}.o")
+    try:
+        markers = game_markers(a.src, a.game, a.so)
+    except ValueError as exc:
+        ap.error(str(exc))
+    if a.symbol:
+        requested = set(a.symbol)
+        missing = requested - {name for _, name in markers}
+        if missing:
+            ap.error("requested symbols have no target site: " + ", ".join(sorted(missing)))
+        markers = [(addr, name) for addr, name in markers if name in requested]
     if not markers:
-        print("no // FUNCTION: KOTOR2 markers found in", a.src); return 1
+        print(f"no {a.game.upper()} target sites found in", a.src); return 1
 
     orig_map, orig_bytes = orig_functions(a.so)
     ours = obj_functions(obj)
