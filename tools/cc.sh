@@ -2,13 +2,18 @@
 # Compile one KOTOR TU with the pinned NDK toolchain into build/<TU>.o
 # Usage: tools/cc.sh src/<path>/<TU>.cpp   (run from repo root)
 #
-# Toolchain: NDK r21d (clang 9.0.8, r365631c2, API 23, arm64-v8a), which reproduces the shipped
-# build; r21e is one patch later. NDK_DIR=/path overrides the unpacked toolchain/ copy.
+# Matching toolchains: K1 NDK r19c (clang 8.0.2, r339409), K2 NDK r21d
+# (clang 9.0.8, r365631c2), API 23, arm64-v8a. The target ELF .comment
+# sections identify these compilers. NDK_DIR=/path overrides the selected copy.
 set -euo pipefail
 
+GAME=k2
+[[ " ${EXTRA_CFLAGS:-} " == *" -DKOTOR1 "* ]] && GAME=k1
+NDK_RELEASE=r21d
+[[ "$GAME" == k1 ]] && NDK_RELEASE=r19c
 # Default to the matching compiler. Other installations must be selected explicitly.
 if [[ -z "${NDK_DIR:-}" ]]; then
-  NDK_DIR="toolchain/android-ndk-r21d"
+  NDK_DIR="toolchain/android-ndk-$NDK_RELEASE"
 fi
 case "$(uname -s)" in
   Linux) NDK_HOST=linux-x86_64 ;;
@@ -17,7 +22,7 @@ case "$(uname -s)" in
 esac
 CXX="$NDK_DIR/toolchains/llvm/prebuilt/$NDK_HOST/bin/aarch64-linux-android23-clang++"
 if [[ ! -x "$CXX" ]]; then
-  echo "Matching compiler not found: $CXX. Install NDK r21d or set NDK_DIR." >&2
+  echo "Matching compiler not found: $CXX. Install NDK $NDK_RELEASE or set NDK_DIR." >&2
   exit 2
 fi
 
@@ -39,8 +44,6 @@ mkdir -p "${CC_OUTDIR:-build}"
 # (a k1/k2 row beats a `*` row of the same length), appended to FLAGS below and before
 # EXTRA_CFLAGS. A source compiled outside src/ takes the flags of CC_FLAGS_AS (a src/ path), else of
 # the src/ file with its name, plus any `cflags/_all` and `cflags/<stem>` files in its own directory.
-GAME=k2
-[[ " ${EXTRA_CFLAGS:-} " == *" -DKOTOR1 "* ]] && GAME=k1
 REL="${CC_FLAGS_AS:-${SRC#./}}"   # CC_FLAGS_AS=<src/ path>: a copy's flags are that file's
 if [[ "$REL" != src/* ]]; then
   # the src/ file with this name; of several, the one whose directory has the copy's directory name

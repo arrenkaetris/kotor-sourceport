@@ -40,7 +40,7 @@ The final binary requires one of the following:
 
 Both games build from the one `src/` tree, which is K2's engine. Wherever K1 differs (structs, signatures, whole function bodies, K1-only functions) the code branches on `#if KOTOR1`. 
 
-For matching, `tools/cc.sh` with `EXTRA_CFLAGS=-DKOTOR1` builds the K1 objects with K1 CFLAGS and `tools/k1/k1match.py --all --build` scores them against `libKOTOR.so`.
+For matching, `tools/cc.sh` selects NDK r19c for K1 (`EXTRA_CFLAGS='-DKOTOR1 -O3'`) and NDK r21d for K2. Compare K1 objects with `tools/match.py --game k1` against `libKOTOR.so`; K2 is the default game. See [BUILDING.md](BUILDING.md#byte-matching-build-decompilation-work) for the object directories and full commands.
 
 ## Restored Engine Features
 

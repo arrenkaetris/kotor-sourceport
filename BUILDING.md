@@ -39,7 +39,7 @@ Other things to pull in:
   * `swkotorii_extracted/`: `swkotorii.apk`, `apktool x`. `lib/arm64-v8a/libkotor2.so` is the matching target.
   * `swkotor_extracted/`: `swkotor.apk`, unzipped. `lib/arm64-v8a/libKOTOR.so` is K1's matching target, and `assets/iosdialog.otf` (Aspyr's font for K1's touch-UI widgets, which the K1 OBBs lack, so it is not in the repo) is bundled into the K1 Android and iOS apps and used by the desktop K1 touch UI. Only the font comes from there: the GLSL shaders the original APK also carried are vendored in `resources/shaders/` and compiled into every build.
   * `KOTOR2_MacOS/KOTOR2sub` (optional): the macOS Steam executable, a symbolized reference for the link report and some tools.
-* **`toolchain/android-ndk-r21d/`** (matching build only): NDK r21d, the compiler the original was built with.
+* **`toolchain/android-ndk-r19c/`** and **`toolchain/android-ndk-r21d/`** (matching build only): K1's Clang 8.0.2 and K2's Clang 9.0.8, respectively.
 
 ```
 K12/
@@ -64,6 +64,7 @@ K12/
 │       ├── main.213.com.aspyr.swkotorii.obb
 │       └── patch.14.com.aspyr.swkotorii.obb
 ├── toolchain/
+│   ├── android-ndk-r19c/
 │   └── android-ndk-r21d/
 ├── platforms/
 └── src/
@@ -321,8 +322,8 @@ Run-time switches (`K2_*` environment variables: data folders, window size, scre
 
 This is separate from everything above: it compiles each `src/` file with the original's compiler and compares the result against the shipped library, function by function. It needs:
 
-* Linux x86_64 or macOS (`tools/cc.sh` selects NDK r21d's host compiler; Apple silicon uses the `darwin-x86_64` compiler under Rosetta 2),
-* NDK r21d unpacked into `toolchain/android-ndk-r21d/` (or `NDK_DIR=<path>`),
+* Linux x86_64 or macOS (`tools/cc.sh` selects the NDK host compiler; Apple silicon uses the `darwin-x86_64` compiler under Rosetta 2),
+* NDK r19c for K1 in `toolchain/android-ndk-r19c/`, NDK r21d for K2 in `toolchain/android-ndk-r21d/` (or an explicit `NDK_DIR=<path>`),
 * Python 3 with `pyelftools` (`pip3 install pyelftools`),
 * `decomp_bins/swkotorii_extracted/lib/arm64-v8a/libkotor2.so` (and `decomp_bins/swkotor_extracted/lib/arm64-v8a/libKOTOR.so` for K1).
 
@@ -342,6 +343,9 @@ are excluded. Repeat `--symbol <exact-mangled-name>` to compare a small batch;
 an unresolved requested symbol fails the command. `--obj` and `--so` override
 the selected game's object and image paths. Matching compares function bytes
 after relocation/PC-relative normalization; it is not a whole-image or runtime
-check. The launcher uses the bundled r21d by default and fails if unavailable;
-it does not silently select another NDK revision.
+check. The launcher selects r19c for `-DKOTOR1`, otherwise r21d, and fails if
+the selected compiler is unavailable. The target libraries' `.comment`
+sections contain the corresponding Clang 8.0.2 and 9.0.8 build tags. Using
+r21d on K1 produces code-generation differences even when the C++ logic and
+field offsets are correct; retain the per-target compiler in matching receipts.
 </details>
